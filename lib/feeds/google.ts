@@ -24,6 +24,12 @@ export const googleColumns: ColumnMap = {
   inStock: ["availability"],
   url: ["link"],
   clickUrl: [],
+  description: ["description"],
+  categoryHints: ["google_product_category", "product_type"],
+  colour: ["color", "colour"],
+  size: ["size"],
+  material: ["material"],
+  extraImages: ["additional_image_link"],
 };
 
 /** Merchant details a feed does not carry itself. */
@@ -62,7 +68,9 @@ export function parseGoogleXml(xml: string): Record<string, string>[] {
   const list: Record<string, unknown>[] = Array.isArray(items) ? items : [items];
   return list.map((item) => {
     const rec: Record<string, string> = {};
-    for (const [k, v] of Object.entries(item)) rec[k] = flatten(v);
+    for (const [k, v] of Object.entries(item)) {
+      rec[k] = k === "additional_image_link" && Array.isArray(v) ? v.map(flatten).join(",") : flatten(v);
+    }
     // Atom feeds put the URL in <link href>, which ignoreAttributes drops; <g:link> is preferred anyway.
     return rec;
   });
@@ -74,15 +82,15 @@ function delimiterOf(header: string): string {
 }
 
 /** Reads a Google-format feed (XML or delimited text) and tags every row with the merchant. */
-export async function* parseGoogleFeed(buf: Buffer, merchant: MerchantInfo): AsyncGenerator<FeedRow> {
+export async function* parseGoogleFeed(buf: Buffer, merchant: MerchantInfo, country = "GB"): AsyncGenerator<FeedRow> {
   const text = decode(buf);
   const start = text.trimStart().slice(0, 200);
   if (start.startsWith("<")) {
-    for (const rec of parseGoogleXml(text)) yield withMerchant(mapRecord(rec, googleColumns), merchant);
+    for (const rec of parseGoogleXml(text)) yield withMerchant(mapRecord(rec, googleColumns, country), merchant);
     return;
   }
   const header = text.slice(0, 2000).split(/\r?\n/)[0] ?? "";
-  for await (const row of parseCsv(text, googleColumns, delimiterOf(header))) yield withMerchant(row, merchant);
+  for await (const row of parseCsv(text, googleColumns, delimiterOf(header), country)) yield withMerchant(row, merchant);
 }
 
 export { delimiterOf };

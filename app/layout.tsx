@@ -1,11 +1,18 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import { Fraunces, Inter } from "next/font/google";
 import "./globals.css";
 import { company, rules, site } from "@/lib/config";
 import { enabledCountries, localPath } from "@/lib/countries";
 import { currentCountry } from "@/lib/request-country";
 import { catalogueStats } from "@/lib/catalogue";
 import { SearchBox } from "@/components/SearchBox";
+
+// Self-hosted by Next.js: no request to Google Fonts and no layout shift while fonts load.
+const serif = Fraunces({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-serif", display: "swap" });
+const sans = Inter({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-sans", display: "swap" });
+
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#f2efe7" };
 
 export async function generateMetadata(): Promise<Metadata> {
   const c = await currentCountry();
@@ -20,8 +27,8 @@ export async function generateMetadata(): Promise<Metadata> {
   }
   return {
     metadataBase: new URL(site.url),
-    title: { default: `${site.name}: compare prices from ${c.adjective} shops`, template: `%s · ${site.name}` },
-    description: `Compare prices and delivery costs for the same product across ${c.adjective} shops.`,
+    title: { default: `${site.name}: the same product, every shop's price`, template: `%s · ${site.name}` },
+    description: `Compare the price of the same product across ${c.adjective} shops, with delivery included where the shop states it.`,
     ...(hidden ? { robots: { index: false, follow: true } } : {}),
   };
 }
@@ -30,7 +37,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const c = await currentCountry();
   const countries = enabledCountries();
   return (
-    <html lang={c.lang}>
+    <html lang={c.lang} className={`${serif.variable} ${sans.variable}`}>
       <head>
         {/* impact.com site ownership check. impact asks for value=, so content= is added too. */}
         <meta
@@ -38,14 +45,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           content="fa87e8ce-145b-4ec1-bbb6-74042cc848e1"
           {...{ value: "fa87e8ce-145b-4ec1-bbb6-74042cc848e1" }}
         />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Inter:wght@400;500&display=swap"
-        />
       </head>
       <body>
+        <a className="skip" href="#main">
+          Skip to content
+        </a>
         <header className="site-header">
           <div className="wrap">
             <Link href={localPath(c, "/")} className="brand">
@@ -54,24 +58,42 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </Link>
             <SearchBox action={localPath(c, "/search")} />
             <nav aria-label="Main">
+              <Link href={localPath(c, "/departments")}>Departments</Link>
               <Link href={localPath(c, "/merchants")}>Shops</Link>
               <Link href={localPath(c, "/how-we-rank")}>How we rank</Link>
               <Link href={localPath(c, "/about")}>About</Link>
             </nav>
           </div>
         </header>
-        <main>
+        <main id="main">
           <div className="wrap">{children}</div>
         </main>
         <footer className="site-footer">
           <div className="wrap">
-            <div>
-              {site.name} is run by {company.legalName}, a company registered in {company.registeredIn} (number{" "}
-              {company.number}). Registered office: {company.address.join(", ")}.
+            <div className="footer-about">
+              <p>
+                <strong>Advertising disclosure.</strong> We may be paid a commission when you buy from a shop after
+                following our link. It never changes the order of prices.{" "}
+                <Link href={localPath(c, "/affiliate-disclosure")}>How we are paid</Link>.
+              </p>
+              <p>
+                {site.name} is run by {company.legalName}, a company registered in {company.registeredIn} (number{" "}
+                {company.number}). Registered office: {company.address.join(", ")}.{" "}
+                <a href={`mailto:${company.contactEmail}`}>{company.contactEmail}</a>
+                {company.contactPhone && <> · {company.contactPhone}</>}
+                {company.linkedIn && (
+                  <>
+                    {" "}
+                    · <a href={company.linkedIn}>LinkedIn</a>
+                  </>
+                )}
+              </p>
             </div>
             <nav aria-label="Footer">
               <Link href={localPath(c, "/about")}>About</Link>
-              <Link href={localPath(c, "/for-shops")}>For shops</Link>
+              <Link href={localPath(c, "/departments")}>Departments</Link>
+              <Link href={localPath(c, "/merchants")}>Shops</Link>
+              <Link href={localPath(c, "/for-shops")}>For shops and affiliate managers</Link>
               <Link href={localPath(c, "/contact")}>Contact</Link>
               <Link href={localPath(c, "/how-we-rank")}>How we rank</Link>
               <Link href={localPath(c, "/affiliate-disclosure")}>How we are paid</Link>

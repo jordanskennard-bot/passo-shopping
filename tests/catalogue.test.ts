@@ -116,14 +116,16 @@ describe("search and product pages", () => {
     expect(p).not.toBeNull();
     expect(p!.offers.length).toBeGreaterThan(2);
     const inStock = p!.offers.filter((o) => o.in_stock);
+    // Ordered by total, or by item price where the shop states no delivery (known delivery first at the same price).
+    const key = (o: (typeof inStock)[number]) => o.total_pence ?? o.price_pence;
     for (let i = 1; i < inStock.length; i++) {
-      expect(inStock[i].total_pence).toBeGreaterThanOrEqual(inStock[i - 1].total_pence);
+      expect(key(inStock[i])).toBeGreaterThanOrEqual(key(inStock[i - 1]));
     }
   });
 
   it("lists categories with product counts", async () => {
     const cats = await listCategories();
-    expect(cats.map((c) => c.slug)).toContain("beard-care");
+    expect(cats.map((c) => c.slug)).toContain("shaving-and-grooming");
   });
 });
 

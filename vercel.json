@@ -8,6 +8,10 @@
       "schedule": "17 4 * * *"
     },
     {
+      "path": "/api/cron/images",
+      "schedule": "37 5 * * *"
+    },
+    {
       "path": "/api/cron/monitor",
       "schedule": "47 6 * * *"
     }

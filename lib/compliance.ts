@@ -1,7 +1,9 @@
 import { getDb, type Db } from "./db";
-import { company, rules } from "./config";
+import { company, rules, site } from "./config";
 import { DEFAULT_COUNTRY, type Country } from "./countries";
 import { catalogueStats, searchProducts } from "./catalogue";
+import { checkNamedEntities } from "./named-check";
+import { qualityReport, runQuerySet } from "./quality";
 
 export type Status = "pass" | "warn" | "fail";
 
@@ -26,7 +28,15 @@ export interface ComplianceReport {
  * are listed too, so the report mirrors the requirement list in full.
  */
 export async function runCompliance(
-  opts: { linkCheck?: boolean; save?: boolean; db?: Db; country?: Country } = {},
+  opts: {
+    linkCheck?: boolean;
+    save?: boolean;
+    db?: Db;
+    country?: Country;
+    /** Fetch the live pages and check that their copy names only networks and shops we list. */
+    copyCheck?: boolean;
+    pageFetcher?: (url: string) => Promise<string>;
+  } = {},
 ): Promise<ComplianceReport> {
   const db = opts.db ?? (await getDb());
   const c = opts.country ?? DEFAULT_COUNTRY;
@@ -98,6 +108,58 @@ export async function runCompliance(
       requirement: "Products lead to a page where they can be bought",
       status: sampleOffers.length === 0 ? "fail" : share >= 0.9 ? "pass" : share >= 0.7 ? "warn" : "fail",
       detail: `${ok} of ${sampleOffers.length} sampled merchant pages loaded.`,
+    });
+  }
+
+  // Product pages need an image and a description; listings must not show broken images.
+  const q = await qualityReport(db, c.code);
+  const offers = q.overall.offers || 1;
+  const imageShare = q.overall.imageOk / offers;
+  const unchecked = q.overall.offers - q.overall.imageOk - q.overall.imageFailed;
+  checks.push({
+    id: "images",
+    requirement: "Every product shown has a working image",
+    status: q.overall.offers === 0 ? "fail" : unchecked / offers > 0.2 ? "warn" : "pass",
+    detail: `${Math.round(imageShare * 100)}% of live offers have a checked, working image; ${q.overall.imageFailed} have none that loads (hidden from listings); ${unchecked} not checked yet.`,
+  });
+  const [desc] = await db.query<{ total: number; described: number }>(
+    `select count(distinct p.id)::int as total, count(distinct p.id) filter (where p.description is not null)::int as described
+     from products p join offers o on o.product_id = p.id
+     where o.country = $1 and o.last_seen > now() - make_interval(hours => ${rules.offerMaxAgeHours})`,
+    [c.code],
+  );
+  checks.push({
+    id: "descriptions",
+    requirement: "Product pages show a title, image and description",
+    status: desc.total && desc.described / desc.total >= 0.8 ? "pass" : "warn",
+    detail: `${desc.described} of ${desc.total} live products have a description from a shop's feed.`,
+  });
+
+  const querySet = await runQuerySet(db, c.code);
+  const failing = querySet.filter((x) => !x.pass);
+  const empty = querySet.filter((x) => x.results === 0).length;
+  checks.push({
+    id: "relevance",
+    requirement: "Search results are relevant: the top 10 contain the search term in the title or category",
+    status: failing.length === 0 ? "pass" : failing.length <= 3 ? "warn" : "fail",
+    detail:
+      failing.length === 0
+        ? `All ${querySet.length} test searches pass (${empty} have no results yet).`
+        : `${failing.length} of ${querySet.length} test searches fail: ${failing
+            .slice(0, 5)
+            .map((x) => `"${x.term}" (${x.relevant}/${x.checked}${x.firstMiss ? `, e.g. ${x.firstMiss.slice(0, 50)}` : ""})`)
+            .join("; ")}.`,
+  });
+
+  if (opts.copyCheck) {
+    const problems = await checkNamedEntities(db, c, site.url, opts.pageFetcher);
+    checks.push({
+      id: "named",
+      requirement: "Page copy names only affiliate networks and shops that have live offers on the site",
+      status: problems.length ? "fail" : "pass",
+      detail: problems.length
+        ? problems.map((p) => `${p.page} names ${p.kind} "${p.name}", which has no live offers`).join("; ")
+        : "Checked About, For shops, How we rank, How we are paid, Shops and the home page.",
     });
   }
 

@@ -1,25 +1,26 @@
 export function SearchBox({
   defaultValue = "",
-  autoFocus = false,
   action = "/search",
+  large = false,
 }: {
   defaultValue?: string;
-  autoFocus?: boolean;
   action?: string;
+  large?: boolean;
 }) {
+  const id = large ? "q-hero" : "q";
   return (
-    <form className="search" action={action} method="get" role="search">
-      <label htmlFor="q" className="visually-hidden" style={{ position: "absolute", left: "-9999px" }}>
+    <form className={large ? "search search-large" : "search"} action={action} method="get" role="search">
+      <label htmlFor={id} className="visually-hidden">
         Search products
       </label>
       <input
-        id="q"
+        id={id}
         name="q"
         type="search"
-        placeholder="Search products, brands or shops"
+        placeholder="Search products, brands or barcodes"
         defaultValue={defaultValue}
-        autoFocus={autoFocus}
         autoComplete="off"
+        enterKeyHint="search"
       />
       <button type="submit">Search</button>
     </form>

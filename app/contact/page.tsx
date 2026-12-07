@@ -12,7 +12,16 @@ export default function Contact() {
         email <a href={`mailto:${company.contactEmail}`}>{company.contactEmail}</a>. We reply within two working
         days.
       </p>
-      {company.contactPhone && <p>Phone: {company.contactPhone}</p>}
+      {company.contactPhone && (
+        <p>
+          Phone: <a href={`tel:${company.contactPhone.replace(/[^\d+]/g, "")}`}>{company.contactPhone}</a>
+        </p>
+      )}
+      {company.linkedIn && (
+        <p>
+          LinkedIn: <a href={company.linkedIn}>{company.legalName}</a>
+        </p>
+      )}
       <p>
         Questions about an order, delivery or a refund are for the shop you bought from. We do not take orders or
         payments.

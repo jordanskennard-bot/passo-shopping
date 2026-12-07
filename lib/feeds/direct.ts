@@ -22,8 +22,10 @@ export async function ingestDirectFeed(feed: DirectFeed, source: string, deadlin
   if (feed.type === "shopify") return ingestShopifyStore(feed, source, deadline);
   const res = await fetch(feed.url, { headers: { "accept-encoding": "gzip" } });
   if (!res.ok) throw new Error(`Direct feed download failed: HTTP ${res.status}`);
-  return ingestRows("direct", source, parseGoogleFeed(Buffer.from(await res.arrayBuffer()), feed), {
+  return ingestRows("direct", source, parseGoogleFeed(Buffer.from(await res.arrayBuffer()), feed, feed.country), {
     deadline,
     country: feed.country,
+    label: `${feed.name} (direct)`,
+    programmeId: feed.domain ?? feed.name,
   });
 }
