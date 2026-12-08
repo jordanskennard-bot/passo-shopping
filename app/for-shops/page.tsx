@@ -2,13 +2,12 @@ import { currentCountry } from "@/lib/request-country";
 import { enabledCountries, localPath } from "@/lib/countries";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { company, site } from "@/lib/config";
-import { catalogueStats } from "@/lib/catalogue";
-import { plural } from "@/lib/format";
+import { company, cssStatus, site } from "@/lib/config";
+import { listMerchants } from "@/lib/catalogue";
 import { Prose } from "@/components/Page";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "For shops" };
+export const metadata: Metadata = { title: "For shops and affiliate managers" };
 
 type Props = { searchParams: Promise<{ sent?: string; error?: string }> };
 
@@ -16,45 +15,73 @@ export default async function ForShops({ searchParams }: Props) {
   const c = await currentCountry();
   const { sent, error } = await searchParams;
   const countries = enabledCountries();
-  const stats = await catalogueStats(c.code);
+  const merchants = await listMerchants(c.code).catch(() => []);
+  // The sample shop page: the shop with the most products compared with other shops, else the most offers.
+  const sample = [...merchants].sort((a, b) => b.compared - a.compared || b.offers - a.offers)[0] ?? null;
   return (
-    <Prose eyebrow="For shops" title={`List your products on ${site.name}`}>
+    <Prose eyebrow="Partners" title="For shops and affiliate managers">
       <p>
-        {site.name} compares the same product across {c.adjective} shops, ranked by total price including delivery. We list{" "}
-        {stats.products.toLocaleString("en-GB")} products from {plural(stats.merchants, "shop")} today. Listing is free,
-        and no shop can pay to rank higher.
+        {site.name} compares the same product across {c.adjective} shops, ranked by price including delivery. Listing is
+        free, and no shop can pay to rank higher.{" "}
+        <a href="#managers">Affiliate managers</a> · <a href="#shops">Shops</a>
       </p>
 
-      <h2>Three ways to be listed</h2>
-      <p>
-        <strong>Through Awin.</strong> If your affiliate programme runs on Awin, approve publisher {company.legalName}{" "}
-        (ID 3151486). Your product feed is picked up automatically the night after approval.
-      </p>
-      <p>
-        <strong>Through another affiliate network.</strong> Tell us which network you use and we will apply to your
-        programme there.
-      </p>
-      <p>
-        <strong>Directly.</strong> Use the form below with the Google Shopping feed you already use for Google
-        Merchant Center (XML or CSV), or just your Shopify store address. Links go straight to your shop with no
-        tracking and no fee.
-      </p>
+      <section id="managers" className="panel">
+        <h2>Affiliate managers</h2>
+        <ul>
+          <li>
+            <strong>What we are.</strong> A price comparison site: shoppers search for a product and see every
+            shop&apos;s price for it, matched by barcode. We sell nothing ourselves.
+          </li>
+          <li>
+            <strong>Google CSS.</strong>{" "}
+            {cssStatus === "member"
+              ? `${site.name} is a comparison shopping service in Google's CSS programme.`
+              : `${site.name} is built to Google's Comparison Shopping Service (CSS) requirements and is joining Google's CSS programme.`}
+          </li>
+          <li>
+            <strong>How your brand appears.</strong> We list your full product feed under your own shop name, with
+            your own prices and links, refreshed every night.
+            {sample && (
+              <>
+                {" "}
+                See a live example: <Link href={localPath(c, `/shops/${sample.slug}`)}>{sample.name}&apos;s shop page</Link>.
+              </>
+            )}
+          </li>
+          <li>
+            <strong>What we do not do.</strong> No voucher codes, cashback, incentives or loyalty schemes, and no
+            bidding on your brand name. We leave out adult, weapons, tobacco, CBD and gambling products.
+          </li>
+          <li>
+            <strong>Awin publisher ID {company.awinPublisherId}</strong> ({company.legalName}). Once you approve us,
+            your feed loads the next night.
+          </li>
+          <li>
+            <strong>Contact.</strong> <a href={`mailto:${company.contactEmail}`}>{company.contactEmail}</a>
+            {company.contactPhone && <> · {company.contactPhone}</>}
+          </li>
+        </ul>
+      </section>
 
-      <h2>What we need</h2>
-      <p>
-        You deliver to {c.inName}, and your feed has a price, a product page link and stock status for each product. A
-        barcode (GTIN) or brand plus manufacturer part number lets us match your products to other shops&apos;. Stating
-        delivery cost lets us show your true total price.
-      </p>
+      <section id="shops">
+        <h2>Shops</h2>
+        <p>
+          <strong>Through Awin.</strong> If your affiliate programme runs on Awin, approve publisher {company.legalName}{" "}
+          (ID {company.awinPublisherId}). Your product feed is picked up automatically the night after approval.
+        </p>
+        <p>
+          <strong>Directly.</strong> Use the form below with the Google Shopping feed you already use for Google
+          Merchant Center (XML or CSV), or just your Shopify store address. Links go straight to your shop with no
+          tracking and no fee.
+        </p>
+        <p>
+          <strong>What we need.</strong> You deliver to {c.inName}, and your feed has a price, a product page link and
+          stock status for each product. A barcode (GTIN), or brand plus manufacturer part number, lets us match your
+          products to other shops&apos;. Stating delivery cost lets us show your true total price.
+        </p>
 
-      <h2>What we do not do</h2>
-      <p>
-        No voucher codes, no cashback, no incentives and no bidding on your brand name. Your products appear with your
-        own name and prices, refreshed daily from your feed.
-      </p>
-
-
-      <h2 id="apply">List your shop directly</h2>
+      <h3 id="apply">List your shop directly</h3>
       {sent && <p className="notice">Thanks. We check every request by hand and will email you within two working days.</p>}
       {error && <p className="notice error">{error}</p>}
       {!sent && (
@@ -111,9 +138,11 @@ export default async function ForShops({ searchParams }: Props) {
         </form>
       )}
 
+      </section>
+
       <p>
-        To ask a question, email <a href={`mailto:${company.contactEmail}`}>{company.contactEmail}</a> or
-        use the <Link href={localPath(c, "/contact")}>contact page</Link>.
+        To ask a question, email <a href={`mailto:${company.contactEmail}`}>{company.contactEmail}</a> or use the{" "}
+        <Link href={localPath(c, "/contact")}>contact page</Link>.
       </p>
     </Prose>
   );

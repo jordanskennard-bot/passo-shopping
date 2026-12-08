@@ -1,6 +1,6 @@
 import type { FeedRow } from "../ingest";
 import { ingestRows, type IngestResult } from "../ingest";
-import { toPence } from "../normalise";
+import { cleanDescription, toPence } from "../normalise";
 
 /**
  * Shopify stores that have agreed to be listed (Passo clients, app installs,
@@ -25,6 +25,8 @@ interface ShopifyProduct {
   handle: string;
   vendor: string | null;
   product_type: string | null;
+  body_html?: string | null;
+  tags?: string[] | string | null;
   images: { src: string }[];
   variants: ShopifyVariant[];
 }
@@ -52,6 +54,10 @@ export function shopifyRows(products: ShopifyProduct[], store: ShopifyStore): Fe
         title: single ? p.title : `${p.title} - ${v.title}`,
         category: p.product_type?.trim() || null,
         imageUrl: p.images?.[0]?.src ?? null,
+        extraImageUrls: (p.images ?? []).slice(1, 4).map((i) => i.src).filter(Boolean),
+        description: cleanDescription(p.body_html),
+        categoryHints: [p.product_type?.trim() ?? ""].filter(Boolean),
+        attrs: single ? {} : { option: v.title.slice(0, 80) },
         pricePence: toPence(v.price),
         deliveryPence: store.deliveryPence ?? null,
         inStock: !!v.available,
@@ -76,5 +82,10 @@ async function* fetchAll(store: ShopifyStore): AsyncGenerator<FeedRow> {
 }
 
 export async function ingestShopifyStore(store: ShopifyStore, source: string, deadline?: number): Promise<IngestResult> {
-  return ingestRows("direct", source, fetchAll(store), { deadline, country: store.country });
+  return ingestRows("direct", source, fetchAll(store), {
+    deadline,
+    country: store.country,
+    label: `${store.name} (Shopify)`,
+    programmeId: store.domain ?? store.name,
+  });
 }

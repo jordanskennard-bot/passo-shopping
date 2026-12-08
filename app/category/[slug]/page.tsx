@@ -1,37 +1,22 @@
 import { currentCountry } from "@/lib/request-country";
 import { localPath } from "@/lib/countries";
-import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { listCategories } from "@/lib/catalogue";
-import { Results, readParams } from "@/components/Results";
+import { notFound, permanentRedirect } from "next/navigation";
+import { legacyCategoryTarget } from "@/lib/catalogue";
+import { subSlug } from "@/lib/taxonomy";
 
 export const dynamic = "force-dynamic";
 
-type Props = {
-  params: Promise<{ slug: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-};
+type Props = { params: Promise<{ slug: string }> };
 
-async function find(slug: string, country: string) {
-  return (await listCategories(country)).find((c) => c.slug === slug) ?? null;
-}
-
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const cat = await find((await params).slug, (await currentCountry()).code);
-  return { title: cat ? `${cat.name} prices` : "Category" };
-}
-
-export default async function CategoryPage({ params, searchParams }: Props) {
+/**
+ * Old links to raw feed categories ("/category/foam-magnet-kits"). Shoppers now
+ * browse Google categories under departments, so these redirect to where most
+ * of the category's products sit.
+ */
+export default async function LegacyCategory({ params }: Props) {
   const { slug } = await params;
   const c = await currentCountry();
-  const cat = await find(slug, c.code);
-  if (!cat) notFound();
-  const query = { ...readParams(await searchParams), category: slug };
-  return (
-    <>
-      <div className="eyebrow">Category</div>
-      <h1>{cat.name}</h1>
-      <Results base={localPath(c, `/category/${slug}`)} params={query} country={c} />
-    </>
-  );
+  const target = await legacyCategoryTarget(slug, c.code);
+  if (!target) notFound();
+  permanentRedirect(localPath(c, `/department/${target.department}${target.sub ? `/${subSlug(target.sub)}` : ""}`));
 }

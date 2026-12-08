@@ -3,31 +3,57 @@ import Link from "next/link";
 import type { ProductCard } from "@/lib/catalogue";
 import { money, plural } from "@/lib/format";
 import { slugify } from "@/lib/normalise";
+import { ProductImage } from "./ProductImage";
 
-export function ProductGrid({ items, country = DEFAULT_COUNTRY }: { items: ProductCard[]; country?: Country }) {
+/** The price line on a card: a total only when every shop states delivery. */
+export function cardPrice(p: ProductCard, c: Country): { price: string; note: string } {
+  if (p.delivery_known) return { price: `From ${money(p.min_total, c)}`, note: "incl. delivery" };
+  return { price: `From ${money(p.min_price, c)}`, note: "+ delivery" };
+}
+
+export function ProductGrid({
+  items,
+  country = DEFAULT_COUNTRY,
+  priority = 0,
+}: {
+  items: ProductCard[];
+  country?: Country;
+  /** How many of the first images to load eagerly (above the fold). */
+  priority?: number;
+}) {
   return (
-    <div className="grid">
-      {items.map((p) => (
-        <Link key={p.id} href={localPath(country, `/product/${p.id}-${slugify(p.title)}`)} className="card">
-          <div className="thumb">
-            {p.image_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={p.image_url} alt="" loading="lazy" referrerPolicy="no-referrer" />
-            ) : (
-              <span className="placeholder" aria-hidden>
-                {p.title.slice(0, 1)}
-              </span>
-            )}
-          </div>
-          {p.brand && <div className="meta">{p.brand}</div>}
-          <div className="title">{p.title}</div>
-          <div className="price">From {money(p.min_total, country)}</div>
-          {p.cheapest_merchant && <div className="meta">Lowest at {p.cheapest_merchant}</div>}
-          <div className="meta">
-            {plural(p.merchant_count, "shop")} · {p.delivery_known ? "incl. delivery" : "plus delivery"}
-          </div>
-        </Link>
-      ))}
-    </div>
+    <ul className="grid">
+      {items.map((p, i) => {
+        const price = cardPrice(p, country);
+        return (
+          <li key={p.id}>
+            <Link href={localPath(country, `/product/${p.id}-${slugify(p.title)}`)} className="card">
+              <div className="thumb">
+                <ProductImage
+                  src={p.image_url}
+                  alt={p.title}
+                  sizes="(max-width: 480px) 45vw, (max-width: 900px) 30vw, 220px"
+                  priority={i < priority}
+                />
+              </div>
+              {p.brand && <div className="meta">{p.brand}</div>}
+              <div className="title">{p.title}</div>
+              <div className="price">
+                {price.price} <span className="meta">{price.note}</span>
+              </div>
+              <div className={p.merchant_count >= 2 ? "shops compared" : "shops"}>
+                {p.merchant_count >= 2 ? `Compare ${p.merchant_count} shops` : "Sold by 1 shop"}
+              </div>
+              {p.cheapest_merchant && (
+                <div className="meta">
+                  {p.merchant_count >= 2 ? "Lowest at" : "At"} {p.cheapest_merchant}
+                </div>
+              )}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
+

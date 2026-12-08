@@ -35,6 +35,12 @@ export const webgainsColumns: ColumnMap = {
   inStock: ["in_stock", "stock", "availability"],
   url: ["product_url", "merchant_deep_link", "link"],
   clickUrl: ["deeplink", "deep_link", "tracking_link"],
+  description: ["description", "long_description", "short_description"],
+  categoryHints: ["google_product_category", "category_path", "category_name", "merchant_category", "product_type"],
+  colour: ["colour", "color"],
+  size: ["size"],
+  material: ["material"],
+  extraImages: ["additional_image_link", "image_url_2", "alternate_image"],
 };
 
 const googleWithTracking: ColumnMap = { ...googleColumns, clickUrl: ["deeplink", "deep_link", "tracking_link"] };
@@ -86,16 +92,16 @@ function fixUrls(row: FeedRow, m: MerchantInfo): FeedRow {
   return { ...row, url, merchantDomain: m.domain ?? (own && !own.includes("webgains") ? own : null) };
 }
 
-export async function* parseWebgainsFeed(buf: Buffer, m: MerchantInfo): AsyncGenerator<FeedRow> {
+export async function* parseWebgainsFeed(buf: Buffer, m: MerchantInfo, country = "GB"): AsyncGenerator<FeedRow> {
   const text = decode(buf);
   if (text.trimStart().startsWith("<")) {
-    for (const rec of parseGoogleXml(text)) yield fixUrls(withMerchant(mapRecord(rec, googleWithTracking), m), m);
+    for (const rec of parseGoogleXml(text)) yield fixUrls(withMerchant(mapRecord(rec, googleWithTracking, country), m), m);
     return;
   }
   const header = text.slice(0, 2000).split(/\r?\n/)[0] ?? "";
   const cols = header.split(delimiterOf(header)).map((c) => c.replace(/^"|"$/g, "").trim());
   const classic = cols.includes("product_name") || cols.includes("program_name");
-  for await (const row of parseCsv(text, classic ? webgainsColumns : googleWithTracking, delimiterOf(header))) {
+  for await (const row of parseCsv(text, classic ? webgainsColumns : googleWithTracking, delimiterOf(header), country)) {
     yield fixUrls(withMerchant(row, m), m);
   }
 }
@@ -103,8 +109,10 @@ export async function* parseWebgainsFeed(buf: Buffer, m: MerchantInfo): AsyncGen
 export async function ingestWebgainsFeed(feed: WebgainsFeed, source: string, deadline?: number): Promise<IngestResult> {
   const res = await fetch(feed.url, { headers: { "accept-encoding": "gzip" } });
   if (!res.ok) throw new Error(`Webgains feed download failed: HTTP ${res.status}`);
-  return ingestRows("webgains", source, parseWebgainsFeed(Buffer.from(await res.arrayBuffer()), feed), {
+  return ingestRows("webgains", source, parseWebgainsFeed(Buffer.from(await res.arrayBuffer()), feed, feed.country), {
     deadline,
     country: feed.country,
+    label: `${feed.name} (Webgains)`,
+    programmeId: feed.domain ?? feed.name,
   });
 }
