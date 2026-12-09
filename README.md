@@ -57,7 +57,7 @@ All three need `Authorization: Bearer $CRON_SECRET`, which Vercel Cron sends.
 1. Create a Supabase project for the catalogue and set `DATABASE_URL`. Migrations in `db/migrations` also apply automatically on first use (DECISIONS 33).
 2. Awin publisher account approved (3151486). In Toolbox > Create-a-Feed, copy the Feed List Download link into `AWIN_FEED_LIST_URL` in Vercel (production, sensitive). New approvals are then picked up each night.
 3. DNS (done in Vercel 10 Nov 2026 except the record): at Namecheap, add a CNAME record, host `shopping`, value `27faafb01a94d8d0.vercel-dns-017.com.` (Vercel's fallback `cname.vercel-dns.com.` also works). Vercel project: `passo-shopping`, functions in London (`lhr1`). Put the catalogue database in London too (Supabase region eu-west-2).
-4. Set `CRON_SECRET`, `INTERNAL_USER`, `INTERNAL_PASSWORD` and the SMTP variables. Optional: `AWIN_API_TOKEN` (shows approvals that have no feed), `CONTACT_PHONE`, `LINKEDIN_URL`, `CSS_STATUS`, `NEXT_PUBLIC_IMAGE_OPTIMISE`.
+4. Set `CRON_SECRET`, `INTERNAL_USER`, `INTERNAL_PASSWORD` and the SMTP variables. Optional: `AWIN_API_TOKEN` (shows approvals that have no feed), `CONTACT_PHONE`, `LINKEDIN_URL`, `CSS_STATUS`.
 5. Delivery rules for shops whose feeds state no delivery: /internal/merchants.
 6. Legal pages are drafts: review them in the lawyer hour (plan Q-009).
 7. When the self-check passes with 60+ merchants: Google CSS sign-up (Phase 3 of `claude/passo-css-build-brief.md` in the Passo Project).

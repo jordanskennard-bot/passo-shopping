@@ -4,10 +4,10 @@ import Image from "next/image";
 import { useState } from "react";
 
 /**
- * A product image through Next.js image optimisation, sized for its slot so
- * it never shifts the layout. If the optimised image fails (an image the
- * check has not reached yet, or the optimiser's quota), the shop's own file is
- * tried; if that fails too, a neutral placeholder is shown, never a broken image.
+ * A product image, served as the shop's own file and sized for its slot so it
+ * never shifts the layout. If it fails (an image the check has not reached
+ * yet), a neutral placeholder is shown, never a broken image. No Vercel image
+ * optimisation (DECISIONS 37).
  */
 export function ProductImage({
   src,
@@ -20,9 +20,8 @@ export function ProductImage({
   sizes: string;
   priority?: boolean;
 }) {
-  const optimise = process.env.NEXT_PUBLIC_IMAGE_OPTIMISE !== "0";
-  const [stage, setStage] = useState<"optimised" | "original" | "failed">(src ? (optimise ? "optimised" : "original") : "failed");
-  if (!src || stage === "failed") {
+  const [failed, setFailed] = useState(!src);
+  if (!src || failed) {
     return (
       <span className="placeholder" role="img" aria-label={alt ? `No image available for ${alt}` : "No image available"}>
         <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true" focusable="false">
@@ -40,9 +39,9 @@ export function ProductImage({
       fill
       sizes={sizes}
       priority={priority}
-      unoptimized={stage === "original"}
+      unoptimized
       referrerPolicy="no-referrer"
-      onError={() => setStage(stage === "optimised" ? "original" : "failed")}
+      onError={() => setFailed(true)}
       style={{ objectFit: "contain" }}
     />
   );
